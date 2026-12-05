@@ -9,16 +9,22 @@ namespace LongerCombatStuns
     internal static class StunPatches
     {
         private const bool PrintParryDebugMessage = true;
+        private const bool ParryRequiresNoShield = true;
 
-        // Stun multipliers
-        private const float ParryStunMultiplier = 2.0f;
+        // Longer stun multipliers (bump these up to make stuns longer)
+        private const float ParryStunMultiplier = 4.0f;
         private const float KickStunMultiplier = 2.0f;
-        private const float BashStunMultiplier = 2.0f;
+        private const float BashStunMultiplier = 6.0f;
 
-        // Delay (in seconds) before an agent can raise defense again
-        private const float ParryRaiseDefenseDelaySeconds = 10.0f;
-        private const float KickRaiseDefenseDelaySeconds = 10.0f;
-        private const float BashRaiseDefenseDelaySeconds = 10.0f;
+        // Minimum stun floor (seconds) if vanilla stun starts near 0 on a parry/kick/bash
+        private const float MinParryStunSeconds = 0.5;
+        private const float MinKickStunSeconds = 0.75f;
+        private const float MinBashStunSeconds = 1f;
+
+        // Delay (in seconds) before an affected agent can raise defense again
+        private const float ParryRaiseDefenseDelaySeconds = 2000f;
+        private const float KickRaiseDefenseDelaySeconds = 1500f;
+        private const float BashRaiseDefenseDelaySeconds = 1000f;
 
         private const Agent.MovementControlFlag AnyDefendFlag =
             Agent.MovementControlFlag.DefendMask | Agent.MovementControlFlag.DefendBlock;
@@ -34,6 +40,12 @@ namespace LongerCombatStuns
             _lastCleanupTime = MissionTime.Zero;
         }
 
+        private static bool IsCombatMissionReady()
+        {
+            Mission mission = Mission.Current;
+            return mission != null && mission.IsLoadingFinished;
+        }
+
         private static bool IsAgentUsable(Agent agent)
         {
             if (agent == null)
@@ -43,7 +55,7 @@ namespace LongerCombatStuns
 
             try
             {
-                return agent.IsActive() && agent.Index >= 0 && agent.Mission != null;
+                return agent.IsActive() && agent.Index >= 0 && agent.Mission != null && agent.IsHuman;
             }
             catch
             {
@@ -51,17 +63,58 @@ namespace LongerCombatStuns
             }
         }
 
+        private static bool HasShieldEquippedOrWielded(Agent agent)
+        {
+            if (!IsAgentUsable(agent))
+            {
+                return false;
+            }
+
+            try
+            {
+                MissionWeapon offhand = agent.WieldedOffhandWeapon;
+                if (!offhand.IsEmpty && offhand.CurrentUsageItem != null && offhand.CurrentUsageItem.IsShield)
+                {
+                    return true;
+                }
+
+                MissionEquipment equipment = agent.Equipment;
+                if (equipment != null)
+                {
+                    for (EquipmentIndex i = EquipmentIndex.WeaponItemBeginSlot; i < EquipmentIndex.NumAllWeaponSlots; i++)
+                    {
+                        MissionWeapon slotWeapon = equipment[i];
+                        if (!slotWeapon.IsEmpty && slotWeapon.CurrentUsageItem != null && slotWeapon.CurrentUsageItem.IsShield)
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                return false;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static float ApplyStunExtension(float currentStun, float multiplier, float minFloor)
+        {
+            float baseValue = currentStun > 0f ? currentStun : minFloor;
+            float extended = baseValue * multiplier;
+            return extended < minFloor ? minFloor : extended;
+        }
+
         public static void DelayRaisingDefense(Agent target, float seconds)
         {
-            if (!IsAgentUsable(target) || seconds <= 0f)
+            if (!IsCombatMissionReady() || !IsAgentUsable(target) || seconds <= 0f)
             {
                 return;
             }
 
             try
             {
-                CleanupExpiredIfNeeded();
-
                 MissionTime blockedUntil = MissionTime.Now + MissionTime.Seconds(seconds);
                 if (RaiseDefenseBlockedUntil.TryGetValue(target, out MissionTime existing) && existing > blockedUntil)
                 {
@@ -79,7 +132,7 @@ namespace LongerCombatStuns
 
         public static bool IsRaisingDefenseDelayed(Agent agent)
         {
-            if (!IsAgentUsable(agent))
+            if (!IsCombatMissionReady() || !IsAgentUsable(agent))
             {
                 return false;
             }
@@ -105,7 +158,7 @@ namespace LongerCombatStuns
             }
         }
 
-        private static void CleanupExpiredIfNeeded()
+        public static void TickCleanup()
         {
             if (RaiseDefenseBlockedUntil.Count == 0)
             {
@@ -162,31 +215,26 @@ namespace LongerCombatStuns
             }
         }
 
-        public static void OnAIInputSetPostfix(
-            Agent __instance,
-            ref Agent.MovementControlFlag movementFlag)
-        {
-            if (IsRaisingDefenseDelayed(__instance))
-            {
-                movementFlag &= ~AnyDefendFlag;
-            }
-        }
-
         public static void GetDefendCollisionResultsPostfix(
             Agent attackerAgent,
             Agent defenderAgent,
             bool attackIsParried,
             ref float attackerStunPeriod)
         {
-            if (!attackIsParried)
+            if (!IsCombatMissionReady() || !attackIsParried)
             {
                 return;
             }
 
-            if (attackerStunPeriod > 0f)
+            if (ParryRequiresNoShield && HasShieldEquippedOrWielded(defenderAgent))
             {
-                attackerStunPeriod *= ParryStunMultiplier;
+                return;
             }
+
+            attackerStunPeriod = ApplyStunExtension(
+                attackerStunPeriod,
+                ParryStunMultiplier,
+                MinParryStunSeconds);
 
             DelayRaisingDefense(attackerAgent, ParryRaiseDefenseDelaySeconds);
 
@@ -204,13 +252,19 @@ namespace LongerCombatStuns
             in MissionWeapon attackerWeapon,
             ref AttackCollisionData attackCollisionData)
         {
-            if (attackCollisionData.IsAlternativeAttack && attackCollisionData.DefenderStunPeriod > 0f)
+            if (!IsCombatMissionReady() || !attackCollisionData.IsAlternativeAttack)
             {
-                bool isKick = attackerWeapon.IsEmpty;
-                attackCollisionData.DefenderStunPeriod *= isKick
-                    ? KickStunMultiplier
-                    : BashStunMultiplier;
+                return;
             }
+
+            bool isKick = attackerWeapon.IsEmpty;
+            float mult = isKick ? KickStunMultiplier : BashStunMultiplier;
+            float minFloor = isKick ? MinKickStunSeconds : MinBashStunSeconds;
+
+            attackCollisionData.DefenderStunPeriod = ApplyStunExtension(
+                attackCollisionData.DefenderStunPeriod,
+                mult,
+                minFloor);
         }
 
         public static void OnAgentHitPostfix(
@@ -219,7 +273,7 @@ namespace LongerCombatStuns
             in Blow b,
             in AttackCollisionData collisionData)
         {
-            if (!IsAgentUsable(affectedAgent) || !IsAgentUsable(affectorAgent))
+            if (!IsCombatMissionReady() || !IsAgentUsable(affectedAgent) || !IsAgentUsable(affectorAgent))
             {
                 return;
             }

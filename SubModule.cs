@@ -97,23 +97,6 @@ namespace LongerCombatStuns
                         onAgentHitMethod,
                         postfix: new HarmonyMethod(typeof(StunPatches), nameof(StunPatches.OnAgentHitPostfix)));
                 }
-
-                MethodBase onAiInputSetMethod = AccessTools.Method(
-                    typeof(Agent),
-                    "OnAIInputSet",
-                    new[]
-                    {
-                        typeof(Agent.EventControlFlag).MakeByRefType(),
-                        typeof(Agent.MovementControlFlag).MakeByRefType(),
-                        typeof(Vec2).MakeByRefType()
-                    });
-
-                if (onAiInputSetMethod != null)
-                {
-                    _harmony.Patch(
-                        onAiInputSetMethod,
-                        postfix: new HarmonyMethod(typeof(StunPatches), nameof(StunPatches.OnAIInputSetPostfix)));
-                }
             }
             catch (Exception ex)
             {
@@ -125,6 +108,7 @@ namespace LongerCombatStuns
         {
             base.OnMissionBehaviorInitialize(mission);
             StunPatches.ResetState();
+            mission?.AddMissionBehavior(new StunCleanupMissionBehavior());
         }
 
         protected override void OnSubModuleUnloaded()
@@ -139,6 +123,21 @@ namespace LongerCombatStuns
                 // Ignore cleanup errors on shutdown
             }
             base.OnSubModuleUnloaded();
+        }
+    }
+
+    internal sealed class StunCleanupMissionBehavior : MissionBehavior
+    {
+        public override MissionBehaviorType BehaviorType => MissionBehaviorType.Other;
+
+        public override void OnMissionTick(float dt)
+        {
+            base.OnMissionTick(dt);
+            if (Mission == null || !Mission.IsLoadingFinished)
+            {
+                return;
+            }
+            StunPatches.TickCleanup();
         }
     }
 }

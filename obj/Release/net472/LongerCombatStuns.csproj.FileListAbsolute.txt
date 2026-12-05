@@ -7,3 +7,4 @@ C:\Users\AI\Downloads\LongerCombatStuns\bin\Release\net472\LongerCombatStuns.dll
 C:\Users\AI\Downloads\LongerCombatStuns\bin\Release\net472\LongerCombatStuns.pdb
 C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.dll
 C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.pdb
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.sourcelink.json
