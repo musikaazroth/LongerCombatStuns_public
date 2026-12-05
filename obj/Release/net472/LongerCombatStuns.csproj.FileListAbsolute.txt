@@ -1,0 +1,9 @@
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.csproj.AssemblyReference.cache
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.AssemblyInfoInputs.cache
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.AssemblyInfo.cs
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.csproj.CoreCompileInputs.cache
+C:\Users\AI\Downloads\LongerCombatStuns\bin\Release\net472\LongerCombatStuns.dll
+C:\Users\AI\Downloads\LongerCombatStuns\bin\Release\net472\LongerCombatStuns.pdb
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.dll
+C:\Users\AI\Downloads\LongerCombatStuns\obj\Release\net472\LongerCombatStuns.pdb
