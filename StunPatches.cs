@@ -17,25 +17,29 @@ namespace LongerCombatStuns
         private const float BashStunMultiplier = 6.0f;
 
         // Minimum stun floor (seconds) if vanilla stun starts near 0 on a parry/kick/bash
-        private const float MinParryStunSeconds = 0.5;
-        private const float MinKickStunSeconds = 0.75f;
-        private const float MinBashStunSeconds = 1f;
+        private const float MinParryStunSeconds = 4.0f;
+        private const float MinKickStunSeconds = 2.0f;
+        private const float MinBashStunSeconds = 6f;
 
         // Delay (in seconds) before an affected agent can raise defense again
-        private const float ParryRaiseDefenseDelaySeconds = 2000f;
-        private const float KickRaiseDefenseDelaySeconds = 1500f;
-        private const float BashRaiseDefenseDelaySeconds = 1000f;
+        private const float ParryRaiseDefenseDelaySeconds = 4.0f;
+        private const float KickRaiseDefenseDelaySeconds = 3f;
+        private const float BashRaiseDefenseDelaySeconds = 6f;
 
         private const Agent.MovementControlFlag AnyDefendFlag =
             Agent.MovementControlFlag.DefendMask | Agent.MovementControlFlag.DefendBlock;
 
         private static readonly Dictionary<Agent, MissionTime> RaiseDefenseBlockedUntil =
             new Dictionary<Agent, MissionTime>();
+        
+        private static readonly Dictionary<Agent, EquipmentIndex> SheathedShields =
+            new Dictionary<Agent, EquipmentIndex>();
 
         private static MissionTime _lastCleanupTime = MissionTime.Zero;
 
         public static void ResetState()
         {
+            SheathedShields.Clear();
             RaiseDefenseBlockedUntil.Clear();
             _lastCleanupTime = MissionTime.Zero;
         }
@@ -155,6 +159,51 @@ namespace LongerCombatStuns
             catch
             {
                 return false;
+            }
+        }
+
+        public static void EnforceDefenseDelays()
+        {
+            if (!IsCombatMissionReady() || RaiseDefenseBlockedUntil.Count == 0) return;
+
+            List<Agent> agents = new List<Agent>(RaiseDefenseBlockedUntil.Keys);
+            foreach (Agent agent in agents)
+            {
+                bool usable = IsAgentUsable(agent);
+                bool expired = !usable || MissionTime.Now >= RaiseDefenseBlockedUntil[agent];
+
+                if (expired)
+                {
+                    RaiseDefenseBlockedUntil.Remove(agent);
+                    if (usable)
+                    {
+                        if (SheathedShields.TryGetValue(agent, out EquipmentIndex slot))
+                        {
+                            agent.TryToWieldWeaponInSlot(slot, Agent.WeaponWieldActionType.WithAnimation, false);
+                        }
+                        if (agent.IsAIControlled) agent.UpdateAgentProperties();
+                    }
+                    SheathedShields.Remove(agent);
+                    continue;
+                }
+
+                StripDefenseFlags(agent);
+
+                EquipmentIndex offhand = agent.GetOffhandWieldedItemIndex();
+                if (offhand != EquipmentIndex.None &&
+                    agent.WieldedOffhandWeapon.CurrentUsageItem?.IsShield == true)
+                {
+                    SheathedShields[agent] = offhand;
+                    agent.TryToSheathWeaponInHand(Agent.HandIndex.OffHand, Agent.WeaponWieldActionType.Instant);
+                }
+
+                if (agent.IsAIControlled)
+                {
+                    agent.AgentDrivenProperties.AIBlockOnDecideAbility = 0f;
+                    agent.AgentDrivenProperties.AIParryOnDecideAbility = 0f;
+                    agent.AgentDrivenProperties.AiDefendWithShieldDecisionChanceValue = 0f;
+                    agent.UpdateCustomDrivenProperties();
+                }
             }
         }
 

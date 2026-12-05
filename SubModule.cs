@@ -137,7 +137,11 @@ namespace LongerCombatStuns
             {
                 return;
             }
-            StunPatches.TickCleanup();
+        }
+        public override void OnPreMissionTick(float dt)
+        {
+            base.OnPreMissionTick(dt);
+            StunPatches.EnforceDefenseDelays();
         }
     }
 }

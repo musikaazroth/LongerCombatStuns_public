@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LongerCombatStuns")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f2e23b42cd9c159de758bfeed78800ab2100a352")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fb600cf117a0b40b6a00bab818f976751fc31ebb")]
 [assembly: System.Reflection.AssemblyProductAttribute("LongerCombatStuns")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LongerCombatStuns")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
